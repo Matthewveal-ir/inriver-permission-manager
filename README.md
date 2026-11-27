@@ -21,9 +21,11 @@ The bookmark is only a loader (readable source: `loader.js`). It adds a script t
 - Reads `GET /api/inriver/permission` and `GET /api/inriver/role` with the `inRiverEnvironmentId` header.
 - Shows the 66 known permissions in the community's groups (all collapsed at start) plus custom permissions found in the environment, next to every role (Administrator first, then A to Z).
 - Tick a cell to grant, untick to remove. A pending grant is green, a pending removal is red with a strike-through. Ticking a role on a Missing permission also ticks Create. Group headers have a tri-state tick per role, and Create all missing. Shift-click selects a range in one column.
+- **Apply SE permissions** (toolbar): pick a role and it is staged to hold exactly the 66-permission SE set: missing permissions are created and granted, existing ones granted, and anything outside the set removed (never View or ManageExtensions). It reads again first, replaces that role's pending changes, opens the review (removals listed first), and writes nothing until Confirm. "Exactly" covers the permissions Control Center lists for the environment; anything it does not list can be neither seen nor removed.
 - Search, filters (status, group) and sort. Add custom permission (any name without spaces; underscores are fine).
-- **Review & apply** reads again and previews every change. Nothing is written before Confirm. If the list has removals you type `REMOVE` first. Confirm re-checks the environment id.
+- **Review & apply** reads again and previews every change. Nothing is written before Confirm. Removals are shown in red. Confirm re-checks the environment id.
 - Apply creates the permissions one at a time, reads again, saves one `PUT /api/inriver/role` per changed role, then reads once more to verify. The result lists every item, with a summary and a Copy result button. Items that failed stay pending in the grid.
+- The overlay is a window at 80% of the page, over the dimmed Control Center page. A **Full screen** button in the header fills the page and back (an in-page toggle; the choice is kept in `localStorage` when the browser allows it). Clicking the dimmed area does nothing.
 - **Download backup** saves the current permissions and each role's permission list as JSON.
 
 ## Safety rules
@@ -41,7 +43,7 @@ Each one has a test case in `test/cases.js`.
 ## Limitations
 
 - It uses Control Center's internal, undocumented API. That API may change; the tool then fails loudly, item by item.
-- Users see role changes at their next sign-in.
+- Changes usually apply straight away; if a user doesn't see one, they can sign out and back in.
 - Not covered: deleting permissions, creating or deleting roles, assigning users to roles, segment roles, restricted fields.
 - Regions checked so far: **demo-euw** only. Other regions may have a different Content Security Policy. The app tries a constructable stylesheet first and falls back to a `<style>` element in the shadow root.
 - Anyone who can push to this repository can run code in an admin's Control Center session through the loader. The repository is single-owner with 2FA.

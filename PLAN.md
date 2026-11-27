@@ -70,7 +70,7 @@ alert('Permission Manager could not load from cdn.jsdelivr.net')};document.head.
 
 **Apply**, reusing `confirmApply` from `apply-permissions.js` but fed from the pending state instead of a pasted list:
 1. **Review** reads afresh, then shows the preview item by item: create, grant, remove, already exists, nothing to do, protected skipped, unknown or unreadable role. Removals show in red.
-   - If the list has any removals, you type `REMOVE` before Confirm works. Otherwise Confirm works straight away.
+   - Removals are shown in red. Confirm works straight away (decided later: no typed confirmation).
    - Nothing is written before Confirm.
 2. **Environment check:** on Confirm, read the environment id again. If it has changed since the overlay opened, refuse with "The environment changed: Reload".
 3. **Creates** run one at a time with `POST /api/inriver/permission {name, description}`. An error containing "UNIQUE KEY" counts as already exists.
@@ -137,7 +137,7 @@ alert('Permission Manager could not load from cdn.jsdelivr.net')};document.head.
   - shift-click range;
   - Add custom permission accepts underscores and refuses empty, whitespace and duplicate names;
   - bar counts and Discard;
-  - REMOVE typing gates Confirm;
+  - removals are listed in red and Confirm needs no typing;
   - the grid re-renders after apply, with failed items still pending;
   - the environment-changed refusal;
   - backup contents;
@@ -175,3 +175,13 @@ Deleting permissions, creating or deleting roles, assigning users to roles, segm
 - **Supply chain:** anyone who can push to the repo can run code in an admin's Control Center session. The repo is the owner's only, with 2FA. Exact-version pinning with an SRI hash was considered and declined in favour of auto-update through `@1`.
 - **Other regions** may have a different CSP. Pre-check D covers this, and the README states which regions were checked.
 - **jsDelivr cache:** `@1` can serve the old build for up to 7 days unless purged, so the purge is part of every release.
+
+## Changes agreed after this plan was approved (v1.0.0)
+
+These replace the matching parts of the plan above.
+
+- **Window:** the overlay is a centred window at 80% of the page (minimum size, maximum 100%) over a dimmed Control Center page; clicking the dimmed area does nothing. A Full screen / Exit full screen button in the header fills the page and back (an in-page toggle, remembered in `localStorage` when it is available). Dialogs fit inside the window and scroll their body, with the footer always visible.
+- **Sign-in note:** "Changes usually apply straight away; if a user doesn't see one, they can sign out and back in." (replaces "Users see changes at their next sign-in.")
+- **No typed confirmation:** the `REMOVE` step is gone. Review lists every item, removals first and in red, the summary says how many removals there are, and Confirm works straight away. Nothing is written before Confirm.
+- **Apply SE permissions** (toolbar button): a role picker (Administrator pre-selected, else the first readable role; unreadable roles disabled) and a live preview. The set is 66 permissions. The target is that the role holds exactly the set: missing permissions are created (catalogue description if the name is in the catalogue, else the set's description) and granted, existing ones the role lacks are granted, and what the role holds outside the set is removed, except View and ManageExtensions. Names match exact-case first, then case-insensitively. "Stage and review" reads again, replaces that role's pending grants and removals (other roles' changes and unrelated creates stay), shows it in the grid, and opens the Review. If nothing would change it says "<Role> already has the SE permissions" (adding "; its pending changes were cleared" when there were any). The button is disabled while loading, applying or with a dialog open.
+- **Safety additions from review:** after saving, every role a PUT was sent for has its whole list compared with what the server holds (lost and extra are named). A save that times out is "unverified", and Review refuses that role until a Reload shows its list or a minute has passed. Calls time out after 60 seconds; a 200 answer that is not JSON, or not a list, is an error. A review is pinned to its environment and the page is inert behind a dialog. Permissions are followed by id once an item has one.

@@ -23,6 +23,8 @@
 //   ?putapply500  PUT /api/inriver/role applies the list (EditTableView dropped from Editor) and then answers 500
 //   ?putplain     PUT /api/inriver/role applies the list and answers 200 with the plain text OK (not JSON);  ?putplainnoop: the same answer but nothing is applied
 //   ?upperview    the environment also has a permission named VIEW (id 12), held by the role Reader
+//   ?synddup      the environment also has Syndicate (id 13) and a custom syndicate (id 14), both held by Administrator
+//   ?fullstored   the remembered Full screen choice is on when the page loads;  ?nostorage: localStorage throws
 //   ?nosheet      CSSStyleSheet.prototype.replaceSync throws (so the app must fall back to a <style> element)
 // Role reads are counted: 1 start-up, 2 review, 3 fresh read of the apply, 4 verify read. (A Reload adds one.)
 // Hooks: __ccSetRolePerms(roleId, [permissionIds]) changes a role behind the app's back; __ccAddPerm(name), __ccDelPerm(name), __ccRemoveRole(id);
@@ -34,6 +36,10 @@
   var ENV = 42;
   var xss = H.flag('xss');
   window.__cc = { calls: [] };
+
+  // the cases share an origin, so the remembered Full screen choice is reset on every page load, unless a case asks for one
+  try { localStorage.removeItem('inriver-permission-manager.fullscreen'); if (H.flag('fullstored')) localStorage.setItem('inriver-permission-manager.fullscreen', '1'); } catch (e) { /* no storage */ }
+  if (H.flag('nostorage')) { Storage.prototype.getItem = function () { throw new Error('storage is blocked'); }; Storage.prototype.setItem = function () { throw new Error('storage is blocked'); }; }
 
   if (H.flag('nosheet')) CSSStyleSheet.prototype.replaceSync = function () { throw new Error('constructable stylesheets are not available'); };
   window.__ipmExpose = function (o) { window.__ipm = o; };
@@ -66,6 +72,7 @@
     { id: 9, name: 'inspireuser', description: 'matches InspireUser case-insensitively' },
     { id: 10, name: 'Custom_One', description: 'a custom permission' }
   ];
+  if (H.flag('synddup')) { PERMS.push({ id: 13, name: 'Syndicate', description: 'catalogue' }, { id: 14, name: 'syndicate', description: 'differs only by case' }); }
   if (xss) PERMS.push({ id: 11, name: 'Hostile<img src=x onerror=alert(1)>', description: 'd<b>x</b>' });
   function P(id) { return PERMS.filter(function (p) { return p.id === id; })[0]; }
   function copy(p) { return { id: p.id, name: p.name, description: p.description }; }
@@ -76,6 +83,7 @@
     { id: 4, name: 'Tiny', description: 'one permission', permissions: [5] },
     { id: 6, name: 'Analyst', description: 'sorts second', permissions: [1] }
   ];
+  if (H.flag('synddup')) ROLES[0].permissions.push(13, 14);
   if (H.flag('upperview')) { PERMS.push({ id: 12, name: 'VIEW', description: 'upper case copy' }); ROLES[2].permissions.push(12); }
   if (xss) ROLES.push({ id: 5, name: 'Role<img src=x onerror=alert(1)>', description: 'd', permissions: [1] });
   var raceVisible = false;
@@ -102,6 +110,7 @@
     PERMS.splice(PERMS.indexOf(p), 1);
     ROLES.forEach(function (r) { r.permissions = r.permissions.filter(function (id) { return id !== p.id; }); });
   };
+  window.__ccRenamePerm = function (id, name) { P(id).name = name; };
   window.__ccRemoveRole = function (id) { ROLES = ROLES.filter(function (r) { return r.id !== id; }); };
   window.__ccAddRole = function (id, name, ids) { ROLES.push({ id: id, name: name, description: 'added by someone else', permissions: ids.slice() }); };
 

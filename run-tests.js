@@ -39,6 +39,9 @@ const htmlSinks = app.match(/innerHTML|outerHTML|insertAdjacentHTML|document\.wr
 check('no innerHTML / outerHTML / insertAdjacentHTML / document.write', !htmlSinks, htmlSinks && htmlSinks.join(', '));
 check('no eval or Function constructor', !/\beval\s*\(|new\s+Function\s*\(/.test(app), 'found');
 check('no window.confirm / prompt (questions are asked inside the overlay)', !/window\.(confirm|prompt)|[^A-Za-z.]confirm\(|[^A-Za-z.]prompt\(/.test(app), 'found');
+const seBlock = app.slice(app.indexOf('var SE_SET = ['), app.indexOf('var STATUS_ORDER'));
+const seNames = Array.from(seBlock.matchAll(/\{ n: "([^"]+)"/g)).map((m) => m[1]);
+check('SE_SET has 66 unique names, without inRiverMediaSuite, with View and ManageExtensions', seNames.length === 66 && new Set(seNames).size === 66 && seNames.indexOf('inRiverMediaSuite') === -1 && seNames.indexOf('View') !== -1 && seNames.indexOf('ManageExtensions') !== -1, seNames.length + ' names');
 check('no inline style attribute set from the script (CSP)', !/setAttribute\(\s*['"]style['"]/.test(app), 'found');
 
 // nothing is ever deleted

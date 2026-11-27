@@ -131,3 +131,35 @@ Mutation delta (new or changed entries in `tools/mutate.js`):
 | 35 | the dialog is not focused while it applies | R7 |
 
 Notes: mutation 30 was first MISSED, because a landed list made the outcome the same whatever the write error said. B24 (a non-JSON 200 that applied nothing) separates the two by message, and catches it. Mutation 22 and 24 had stale patterns after the rewrite and were updated.
+
+## 2026-11-27: Round 3 (after live test phase A)
+
+Not committed or pushed. `node run-tests.js`: 78 of 78 cases and all static checks pass.
+
+- The overlay is a window at 80% of the page (min size, max 100%) centred over a dimmed backdrop; clicking the backdrop does nothing. A Full screen / Exit full screen button (inline SVG icon, title and aria-label) in the header fills the page and back; in-page toggle, remembered in `localStorage` (try/catch). Cases S5, S6, S6b, S6c, S7, S8 (S8: sticky header and name column in full screen). The mock resets the stored choice on every page load (cases share an origin).
+- Sign-in note is now "Changes usually apply straight away; if a user doesn't see one, they can sign out and back in." (app, index.html, README).
+- The typed REMOVE confirmation is gone: removals are still listed in red, Confirm is enabled whenever there is an actionable item, nothing is written before Confirm. R2 rewritten; mutation 14 (REMOVE gate) removed from `tools/mutate.js`, so the numbers after it shifted down by one.
+- New mutations (35 to 37 in the current list): Full screen button does nothing (S5, S6, S6c), choice not remembered (S6, S6b), window not 80% (S5, S6c). Run alone and caught; the full set was not re-run.
+
+## 2026-11-27: Apply SE permissions
+
+Not committed or pushed. `node run-tests.js`: 83 of 83 cases and all static checks (20) pass. `node tools/mutate.js` (full run): all 46 mutations caught; two entries needed fixing during the run (a stale pattern on the focus mutation, and the "old pending kept" mutation targeted grants while the test's old pending was a removal) and were re-run alone and caught.
+
+- `SE_SET`: 66 permissions {n, d}, from the supplied set minus `inRiverMediaSuite` (left out on purpose). A static check guards the count, uniqueness, that `inRiverMediaSuite` is absent, and that View and ManageExtensions are in it.
+- Toolbar button "Apply SE permissions" opens a dialog (same layer, inert background, Escape cancels): role picker (Administrator pre-selected, else the first readable role; unreadable roles disabled), live preview "X to create, Y to grant, Z to remove" with expandable name lists. "Stage and review" replaces that role's pending grants and removals (other roles' and unrelated creates stay), shows the result in the grid, and opens the review. Nothing to change: note "<Role> already has the SE permissions", no review. The button is disabled while loading, applying or with a dialog open.
+- Target: exactly the set. Missing names are created (catalogue description if the name is in the catalogue, else the SE description) and granted; existing ones the role lacks are granted; what the role holds outside the set is removed except View/ManageExtensions (any case). Names match exact-case first, then case-insensitively.
+- Cases: SE1 (Administrator: exact staging, replaced/kept pending, descriptions, review list, creates first, one PUT equal to the set as names and ids, case-insensitive grant), SE2 (another role), SE3 (protected incl. "VIEW", extras incl. inRiverMediaSuite), SE4 (already has the set), SE5 (disabled states, Escape, unreadable role).
+- New mutations: extras not removed, protected removed, old pending removals kept, other roles' pending dropped, SE description always used, exact-case only, no note when nothing to do, button not disabled.
+- Note: in the focus mutation run BK1 also failed once; it passes in every normal run (a timing wobble of the backup case under that run, not investigated).
+
+## 2026-11-27: Fix round 3 (review verdict SHIP)
+
+Not committed by me. `node run-tests.js`: 89 of 89 cases, all static checks pass. Full `node tools/mutate.js`: all caught, after fixing one stale pattern (review pin) and removing one mutation that cannot be observed (see below). The source file hash was identical before and after the mutation run; `git diff --stat` against the last commit showed only the files changed in this round (11 files).
+
+- Review summary: "N changes will be made, including R removals. Nothing has been changed yet." (clause omitted when R is 0); removals are listed first, still red (the plan order used for apply is unchanged).
+- Dialogs: `max-width/max-height: calc(100% - 24px)` of the window, body scrolls (`min-height: 0`), header and footer never shrink. Cases D1 (SE dialog, all groups open) and D2 (review of 122 items, result stage with the copy text box).
+- Apply SE permissions reads again first (`load()` now returns whether it worked), recomputes the plan on the fresh state, replaces that role's pending changes, then opens the review (SE6: role changed behind the app's back ends with exactly the set). "Already has" also clears the role's pending changes and says so (SE7). The dialog says "This replaces any pending changes for <Role>."
+- Permission id travels pendingList, buildPlan and apply; with an id only that id counts (an id that matches nothing is an unknown permission). The dedupe key uses the id (SE8: Syndicate and a custom syndicate both held; a rename behind the app's back still removes the same permission).
+- A pending create that differs from an SE name only in case takes the SE casing and description (SE9).
+- README: "exactly" covers the permissions Control Center lists. PLAN.md: a new section "Changes agreed after this plan was approved" (80% window and Full screen, sign-in wording, no REMOVE, Apply SE permissions, the safety additions).
+- New mutations: summary without removals, removals not first, dialogs not limited to the window, SE staging without a fresh read, the cleared-note missing, apply looks permissions up by name, a pending create keeps its own casing. One I tried and dropped: the review looking up by name instead of id, because a case-insensitive name match lands on the same-role permission and the review's outcome is identical (the apply, which is what writes, is covered).

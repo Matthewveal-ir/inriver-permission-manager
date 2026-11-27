@@ -61,8 +61,10 @@
       <li>Reads the environment's permissions and roles through Control Center's own API, with your own sign-in.</li>
       <li>Shows the 66 known permissions (in the community's groups) next to every role, plus any custom permission it finds.</li>
       <li>You tick and untick cells. Green is a grant, red with a strike-through is a removal, and a permission that does not exist yet can be created in the same step.</li>
-      <li><b>Review &amp; apply</b> reads again and lists every change. Nothing is saved until you press Confirm, and removals also need you to type <code>REMOVE</code>.</li>
-      <li>After saving it reads the result back and tells you, item by item, what really changed. Users see the changes at their next sign-in.</li>
+      <li><b>Apply SE permissions</b> stages a role to hold exactly the SE permission set (66): missing ones created and granted, others granted, anything outside the set removed (never View or ManageExtensions). You still review and confirm.</li>
+      <li><b>Review &amp; apply</b> reads again and lists every change. Nothing is saved until you press Confirm; removals are shown in red.</li>
+      <li>After saving it reads the result back and tells you, item by item, what really changed. Changes usually apply straight away; if a user doesn't see one, they can sign out and back in.</li>
+      <li>It opens as a window over the dimmed Control Center page; a Full screen button in its header fills the page and remembers your choice.</li>
       <li><b>Download backup</b> saves a JSON file of the permissions and each role's list first, if you want one.</li>
     </ul>
     <p class="note">Why it runs on Control Center: role changes made through other APIs were stored but never took effect for users (seen on demo-euw). Control Center's own save does.</p>

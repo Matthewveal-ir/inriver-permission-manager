@@ -146,6 +146,14 @@ function findRole(roles, it) {
   }
   return findByName(roles, it.role);
 }
+// by id when the item has one (an id that matches nothing is an unknown permission), otherwise by name
+function findPerm(list, it) {
+  if (it.permId != null) {
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(it.permId)) return list[i];
+    return null;
+  }
+  return findByName(list, it.permission);
+}
 // a role whose permissions did not come back as a list is unreadable: it must never be changed
 function readable(role) { return Array.isArray(role.permissions); }
 function hasPerm(role, permId) {
@@ -229,6 +237,76 @@ var PERM_CAT = [
   { g: "Various", n: "MCPUser", d: "Having access to the MCP functionality." },
   { g: "Various", n: "ManageSharedExportSettings", d: "User can manage shared export settings." },
   { g: "Various", n: "APIViewSystemLogs", d: "User can view system logs via the REST API." }
+];
+// The SE permission set: a role set to "Apply SE permissions" ends up with exactly these (n = name, d = description for a permission that has to be created
+// and is not in the catalogue above).
+var SE_SET = [
+  { n: "AddComments", d: "User can add comments" },
+  { n: "AddDeleteConnector", d: "User can add and delete connectors" },
+  { n: "AddEntity", d: "User can add new entities" },
+  { n: "AddFile", d: "User can upload new files to the system" },
+  { n: "AddLink", d: "User can add links" },
+  { n: "AdministerSpecificationTemplates", d: "User can add, edit, and delete specification templates" },
+  { n: "APIManageUsers", d: "User can manage users via the REST API." },
+  { n: "APIViewSystemLogs", d: "User can view system logs via the REST API." },
+  { n: "BrandStore_Admin", d: "User can manage store configurations." },
+  { n: "ChangeEntitySegment", d: "User can change the segment of an entity" },
+  { n: "ChangeFieldSet", d: "User can change the Fieldset for an entity" },
+  { n: "ContentOnboardingAddCVL", d: "Allows adding CVL Values from Content Onboarding" },
+  { n: "ContentOnboardingAdminAccess", d: "Admin access to Content Onboarding" },
+  { n: "ContentOnboardingAiAccess", d: "User can work with AI in Content Onboarding" },
+  { n: "ContentOnboardingApiAccess", d: "User access to Content Onboarding API" },
+  { n: "ContentOnboardingUserAccess", d: "User access to Content Onboarding" },
+  { n: "ContentOnboardingUserEditHiddenFields", d: "User can edit hidden fields from Content Onboarding" },
+  { n: "ContentOnboardingUserEditReadOnlyFields", d: "User can edit readonly fields from Content Onboarding" },
+  { n: "CopyEntity", d: "User can create copies of existing entites" },
+  { n: "DeleteAllLinksForLinkType", d: "User can delete all links per entity link type" },
+  { n: "DeleteComments", d: "User can delete comments" },
+  { n: "DeleteEntity", d: "User can delete entities" },
+  { n: "DeleteLink", d: "User can delete links" },
+  { n: "EditTableView", d: "User can edit Table View" },
+  { n: "EnableManualWorkflowTriggering", d: "User can enable workflows manually" },
+  { n: "EnrichAssistantUser", d: "User can access and launch the Enrich Assistant." },
+  { n: "GlossaryAppAdmin", d: "User can add and manage glossaries for Inspire." },
+  { n: "GlossaryAppUser", d: "User can use glossaries in Inspire to improve translations." },
+  { n: "ImportEntitySettings", d: "User can access settings in Excel Import to prevent extension and post processing to run" },
+  { n: "inRiverEnrich", d: "User can use the Enrich app" },
+  { n: "inRiverPlanAndRelease", d: "User can use the Plan & Release app" },
+  { n: "inRiverPublish", d: "User can use the Publish app" },
+  { n: "InspireAdmin", d: "Inspire admin use and configure Inspire app" },
+  { n: "InspireBatchUser", d: "User can use the Inspire Batch app" },
+  { n: "InspireDetailTranslateUser", d: "User can use the Translate feature of Inspire in details tab" },
+  { n: "InspireDetailUser", d: "User can use the Inspire inside details tab" },
+  { n: "InspireSearchAndExtractUser", d: "User can use the search and extract (multi-output field) feature" },
+  { n: "InspireTableViewTranslateUser", d: "User can use the Translate feature of Inspire in Table view" },
+  { n: "InspireTableViewUser", d: "User can use the Inspire in Table view" },
+  { n: "InspireUser", d: "User can use the Inspire app" },
+  { n: "LockEntity", d: "User can lock and unlock entities" },
+  { n: "ManageExtensions", d: "Allows the user to manage the extensions via the API" },
+  { n: "ManageLinkRules", d: "User can add, update, and delete Link Rules" },
+  { n: "ManageModel", d: "Allow user to manage model via API" },
+  { n: "ManageServerSettings", d: "Allow user to manage server settings via API" },
+  { n: "ManageSharedExportSettings", d: "User can manage shared export settings." },
+  { n: "ManageSharedWorkspaces", d: "Ability to update, delete or change sharing rights of shared workspaces" },
+  { n: "ManageWorkflows", d: "Allow user to manage workflows" },
+  { n: "MCPUser", d: "Allow user to access the MCP" },
+  { n: "MediaAssetAiEnhancements", d: "User can use or view the Classic Enhancements tools" },
+  { n: "MediaAssetClassicEnhancements", d: "User can use or view the Classic Enhancements tools" },
+  { n: "PublishChannel", d: "User can publish/unpublish channel" },
+  { n: "RffOnboardingNewUi", d: "User can access the new UI within Content Onboarding." },
+  { n: "SharePlannerViews", d: "User can share planner views with others" },
+  { n: "ShareWorkspaces", d: "Ability to create a shared workspace" },
+  { n: "StartStopConnector", d: "User can start and stop connectors" },
+  { n: "Syndicate", d: "User can administer Syndicate" },
+  { n: "SyndicateAdvance_Config", d: "User can administer Syndicate Advance." },
+  { n: "SyndicateAdvance_User", d: "User can use Syndicate Advance." },
+  { n: "SyndicateManageOutputs", d: "Required in order to access the Syndicate output wizard." },
+  { n: "UpdateCVL", d: "User can edit and add CVL" },
+  { n: "UpdateEntity", d: "User can edit entity data" },
+  { n: "UpdateLink", d: "User can update links" },
+  { n: "View", d: "User can log in to the system and view data" },
+  { n: "ViewEntityVersion", d: "View Version" },
+  { n: "ViewSyndicationApiSubmissionDetails", d: "User can access the API submission details of a syndication with errors." }
 ];
 var STATUS_ORDER = ['Missing', 'Custom', 'Exists'];
 var ROLE_UNKNOWN = "Couldn't read this role's permissions";
@@ -369,7 +447,10 @@ function visibleRows() {
 var CSS = [
   ':host { all: initial; }',
   '*, *::before, *::after { box-sizing: border-box; }',
-  '.root { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; background: #f4f6fa; color: #0f172a; font: 13px/1.4 "Segoe UI", Arial, sans-serif; }',
+  '.backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.55); }',
+  '.root { position: relative; display: flex; flex-direction: column; width: 80vw; height: 80vh; min-width: min(720px, 100%); min-height: min(480px, 100%); max-width: 100%; max-height: 100%; overflow: hidden; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); background: #f4f6fa; color: #0f172a; font: 13px/1.4 "Segoe UI", Arial, sans-serif; }',
+  '.root.full { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }',
+  'button.iconbtn { padding: 6px 8px; display: inline-flex; align-items: center; }',
   '.head { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto; }',
   '.head svg { flex: 0 0 auto; }',
   '.title { font-size: 16px; font-weight: 700; }',
@@ -420,10 +501,10 @@ var CSS = [
   '.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: #fff; border-top: 1px solid #e5e7eb; flex: 0 0 auto; }',
   '.barinfo { font-weight: 600; }',
   '.layer { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.55); }',
-  '.dlg { background: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.3); width: 780px; max-width: 94vw; max-height: 90vh; display: flex; flex-direction: column; }',
-  '.dlghead { padding: 14px 18px; border-bottom: 1px solid #e5e7eb; font-size: 16px; font-weight: 700; }',
-  '.dlgbody { padding: 14px 18px; overflow: auto; flex: 1 1 auto; }',
-  '.dlgfoot { padding: 12px 18px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }',
+  '.dlg { background: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.3); width: 780px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); display: flex; flex-direction: column; }',
+  '.dlghead { flex: 0 0 auto; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; font-size: 16px; font-weight: 700; }',
+  '.dlgbody { padding: 14px 18px; overflow: auto; flex: 1 1 auto; min-height: 0; }',
+  '.dlgfoot { flex: 0 0 auto; padding: 12px 18px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }',
   '.list { border: 1px solid #e5e7eb; border-radius: 8px; margin-top: 10px; max-height: 46vh; overflow: auto; }',
   '.lrow { padding: 5px 10px; border-bottom: 1px solid #f0f2f5; display: flex; gap: 8px; }',
   '.lrow .ic { width: 18px; flex: 0 0 18px; color: #475569; }',
@@ -433,7 +514,9 @@ var CSS = [
   '.lrow.revoke .lt { text-decoration: line-through; }',
   '.lrow.error .ic, .lrow.error .ln, .lrow.failed .ic, .lrow.failed .ln { color: #b91c1c; }',
   '.lrow.ok .ic { color: #059669; }',
-  '.warnbox { margin-top: 10px; padding: 8px 10px; border: 1px solid #f5b5b5; background: #fdecec; border-radius: 8px; color: #7f1d1d; }',
+  '.serow { margin: 12px 0; }',
+  '.selist { max-height: 170px; overflow: auto; padding: 4px 10px; border: 1px solid #e5e7eb; border-radius: 8px; margin: 4px 0 8px; word-break: break-word; }',
+  'details { margin-top: 6px; }',
   '.sum { font-weight: 600; }',
   '.sum.big { font-size: 14px; font-weight: 700; color: #059669; }',
   '.sum.big.bad { color: #b91c1c; }',
@@ -483,8 +566,10 @@ host.id = HOST_ID;
   ['display', 'block'], ['z-index', '2147483647'], ['visibility', 'visible'], ['opacity', '1']].forEach(function (p) { host.style.setProperty(p[0], p[1], 'important'); });
 var shadow = host.attachShadow({ mode: 'open' });
 host.setAttribute('data-styles', applyStyles(shadow));
-var root = h('div', { cls: 'root' });
-shadow.appendChild(root);
+var backdrop = h('div', { cls: 'backdrop', attrs: bm('backdrop') });   // dims the Control Center page behind the window; a click on it does nothing
+var root = h('div', { cls: 'root', attrs: bm('window') });
+backdrop.appendChild(root);
+shadow.appendChild(backdrop);
 
 // the inriver "iR" icon as an inline SVG (no image request, so the page's img-src does not matter); traced from assets/inriver-icon.png
 function logo() {
@@ -506,7 +591,8 @@ el.env = h('span', { cls: 'envtxt', attrs: bm('env') });
 el.reload = btn('Reload', 'reload', 'reload');
 el.backup = btn('Download backup', 'backup', 'backup');
 el.close = btn('Close', 'close', 'close');
-el.head = h('div', { cls: 'head' }, [logo(), el.title, el.ver, el.env, h('span', { cls: 'grow' }), el.reload, el.backup, el.close]);
+el.full = h('button', { cls: 'iconbtn', attrs: bm('fullscreen', { type: 'button', 'data-action': 'fullscreen' }) });
+el.head = h('div', { cls: 'head' }, [logo(), el.title, el.ver, el.env, h('span', { cls: 'grow' }), el.reload, el.backup, el.full, el.close]);
 root.appendChild(el.head);
 el.note = h('div', { cls: 'note', attrs: bm('message') });
 root.appendChild(el.note);
@@ -518,9 +604,10 @@ el.sort = h('select', { attrs: bm('sort', { 'aria-label': 'Sort' }) }, [opt('gro
 el.addName = h('input', { attrs: bm('add-name', { type: 'text', placeholder: 'New permission name', 'aria-label': 'New permission name' }) });
 el.addDesc = h('input', { attrs: bm('add-desc', { type: 'text', placeholder: 'Description', 'aria-label': 'New permission description' }) });
 el.addMsg = h('span', { cls: 'addmsg', attrs: bm('add-msg') });
+el.se = btn('Apply SE permissions', 'se', 'se-open');
 el.tools = h('div', { cls: 'tools' }, [
   el.search, el.fStatus, el.fGroup, el.sort,
-  btn('Select all missing', 'all-missing', 'all-missing'), btn('Expand all', 'expand-all', 'expand-all'), btn('Collapse all', 'collapse-all', 'collapse-all'),
+  btn('Select all missing', 'all-missing', 'all-missing'), btn('Expand all', 'expand-all', 'expand-all'), btn('Collapse all', 'collapse-all', 'collapse-all'), el.se,
   h('span', { cls: 'sep' }), el.addName, el.addDesc, btn('Add custom permission', 'add', 'add'), el.addMsg
 ]);
 root.appendChild(el.tools);
@@ -533,6 +620,30 @@ el.bar = h('div', { cls: 'bar' }, [el.barInfo, h('span', { cls: 'grow' }), el.di
 root.appendChild(el.bar);
 el.layer = null;
 
+// the window is 80% of the page; "Full screen" fills the page (an in-page toggle, not the browser Fullscreen API). The choice is remembered per browser.
+var FULL_KEY = 'inriver-permission-manager.fullscreen';
+function icon(paths) {
+  var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', paths); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
+function renderFull() {
+  var label = S.full ? 'Exit full screen' : 'Full screen';
+  root.classList.toggle('full', !!S.full);
+  el.full.setAttribute('title', label); el.full.setAttribute('aria-label', label); el.full.setAttribute('aria-pressed', S.full ? 'true' : 'false');
+  clear(el.full);
+  el.full.appendChild(icon(S.full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'));
+}
+function setFull(on) {
+  S.full = !!on;
+  try { localStorage.setItem(FULL_KEY, S.full ? '1' : '0'); } catch (e) { /* no storage: the choice lasts until the overlay closes */ }
+  renderFull();
+}
+S.full = false;
+try { S.full = localStorage.getItem(FULL_KEY) === '1'; } catch (e) { S.full = false; }
 function note(text, bad) {
   el.note.textContent = text || '';
   el.note.className = 'note' + (bad ? ' bad' : '');
@@ -553,6 +664,7 @@ function renderBar() {
   var c = counts();
   el.barInfo.textContent = c.total ? plural(c.total, 'change') + ': ' + plural(c.creates, 'create') + ', ' + plural(c.grants, 'grant') + ', ' + plural(c.removals, 'removal') : 'No changes';
   el.review.disabled = !c.total || locked() || !S.perms;
+  el.se.disabled = locked() || !!S.dlg || !S.perms;   // not while loading, applying, or with a dialog open
   el.discard.disabled = !c.total || locked();
 }
 
@@ -634,7 +746,7 @@ function renderGrid() {
 function renderAll() { renderHead(); renderGrid(); }
 
 // ---------- grid actions ----------
-var DLG_ACTIONS = { 'dlg-cancel': 1, 'dlg-close': 1, 'dlg-confirm': 1, 'dlg-closeforce': 1, 'copy-result': 1 };
+var DLG_ACTIONS = { 'se-stage': 1, 'dlg-cancel': 1, 'dlg-close': 1, 'dlg-confirm': 1, 'dlg-closeforce': 1, 'copy-result': 1 };
 function onClick(ev) {
   var t = ev.target, a = t && t.closest ? t.closest('[data-action]') : null;
   if (!a) return;
@@ -653,6 +765,9 @@ var ACTIONS = {
   reload: function () { if (!locked()) load(); },
   backup: function () { downloadBackup(); },
   close: function () { closeOverlay(); },
+  fullscreen: function () { setFull(!S.full); },
+  'se-open': function () { openSE(); },
+  'se-stage': function () { stageSE(); },
   review: function () { openReview(); },
   discard: function () {
     if (locked()) return;
@@ -734,16 +849,17 @@ el.sort.addEventListener('change', function () { S.sort = el.sort.value; S.ancho
 
 // ---------- loading ----------
 async function load() {
-  if (S.dlg) return;   // a review is pinned to the environment it was made for
+  if (S.dlg) return false;   // a review is pinned to the environment it was made for
   // Reload also notices a changed environment: the pending changes belonged to the old one, so they are cleared.
   var cur = readEnv();
-  if (cur.kind !== 'ok') { note(cur.kind === 'noenv' ? MSG_NO_ENV : MSG_NO_PAGE, true); return; }
+  if (cur.kind !== 'ok') { note(cur.kind === 'noenv' ? MSG_NO_ENV : MSG_NO_PAGE, true); return false; }
   var changed = String(cur.id) !== String(S.envId);
   if (changed) {
     S.envId = cur.id; S.envName = cur.name; S.envField = cur.field;
     S.create = {}; S.grant = {}; S.revoke = {}; S.anchor = null; S.perms = null; S.roles = null; S.I = null; S.timedOut = {};
   }
   var startedAt = Date.now();
+  var loaded = false;
   S.loadError = '';
   setWorking(true);
   if (!S.perms) renderGrid();
@@ -757,12 +873,14 @@ async function load() {
       if (changed || !ro || startedAt - e.at >= TIMEOUT_QUIET || (!ro.unknown && sameIds(Object.keys(ro.has), e.sent))) delete S.timedOut[id];
     });
     note(changed ? 'The environment changed: the pending changes were cleared.' : '');
+    loaded = true;
   } catch (e) {
     if (!S.perms) S.loadError = errText(e);
     note('Could not read Control Center: ' + errText(e) + ' (click Reload to try again)', true);
   }
   setWorking(false);
   renderAll();
+  return loaded;
 }
 
 // ---------- backup ----------
@@ -798,8 +916,8 @@ function downloadBackup() {
 function pendingList() {
   var out = { create: [], grant: [], revoke: [] };
   Object.keys(S.create).forEach(function (ln) { out.create.push({ name: S.create[ln].name, description: S.create[ln].description || '' }); });
-  Object.keys(S.grant).forEach(function (k) { out.grant.push({ permission: S.grant[k].name, role: S.grant[k].role, roleId: S.grant[k].roleId }); });
-  Object.keys(S.revoke).forEach(function (k) { out.revoke.push({ permission: S.revoke[k].name, role: S.revoke[k].role, roleId: S.revoke[k].roleId }); });
+  Object.keys(S.grant).forEach(function (k) { out.grant.push({ permission: S.grant[k].name, permId: S.grant[k].permId, role: S.grant[k].role, roleId: S.grant[k].roleId }); });
+  Object.keys(S.revoke).forEach(function (k) { out.revoke.push({ permission: S.revoke[k].name, permId: S.revoke[k].permId, role: S.revoke[k].role, roleId: S.revoke[k].roleId }); });
   return out;
 }
 function buildPlan(list, perms, roles) {
@@ -810,13 +928,14 @@ function buildPlan(list, perms, roles) {
     else willCreate[lower(c.name)] = true;
     items.push(it);
   });
-  function resolve(name) {
-    var p = findByName(perms, name);
-    return p ? { exists: true, perm: p } : (willCreate[lower(name)] ? { exists: false, perm: null } : null);
+  function resolve(g) {
+    var p = findPerm(perms, g);
+    return p ? { exists: true, perm: p } : (g.permId == null && willCreate[lower(g.permission)] ? { exists: false, perm: null } : null);
   }
+  function permKey(g, pr) { return pr && pr.perm ? 'id' + pr.perm.id : lower(g.permission); }
   list.grant.forEach(function (g) {
-    var it = { kind: 'grant', permission: g.permission, role: g.role, roleId: g.roleId, status: 'grant', note: '' };
-    var role = findRole(roles, g), pr = resolve(g.permission), key = 'grant|' + lower(g.permission) + '|' + (role ? role.id : lower(g.role));
+    var it = { kind: 'grant', permission: g.permission, permId: g.permId, role: g.role, roleId: g.roleId, status: 'grant', note: '' };
+    var role = findRole(roles, g), pr = resolve(g), key = 'grant|' + permKey(g, pr) + '|' + (role ? role.id : lower(g.role));
     if (!role) { it.status = 'error'; it.note = 'unknown role'; }
     else if (!readable(role)) { it.status = 'error'; it.note = "could not read this role's permissions"; }
     else if (!pr) { it.status = 'error'; it.note = 'unknown permission'; }
@@ -825,8 +944,8 @@ function buildPlan(list, perms, roles) {
     items.push(it);
   });
   list.revoke.forEach(function (g) {
-    var it = { kind: 'revoke', permission: g.permission, role: g.role, roleId: g.roleId, status: 'revoke', note: '' };
-    var role = findRole(roles, g), pr = resolve(g.permission), key = 'revoke|' + lower(g.permission) + '|' + (role ? role.id : lower(g.role));
+    var it = { kind: 'revoke', permission: g.permission, permId: g.permId, role: g.role, roleId: g.roleId, status: 'revoke', note: '' };
+    var role = findRole(roles, g), pr = resolve(g), key = 'revoke|' + permKey(g, pr) + '|' + (role ? role.id : lower(g.role));
     if (isProtected(g.permission)) { it.status = 'protected'; it.note = 'protected, skipped'; }
     else if (!role) { it.status = 'error'; it.note = 'unknown role'; }
     else if (!readable(role)) { it.status = 'error'; it.note = "could not read this role's permissions"; }
@@ -868,26 +987,25 @@ function closeDlg() {
   if (locked()) return;
   S.dlg = null;
   setInert(false);
+  renderBar();
   if (el.layer && el.layer.parentNode) el.layer.parentNode.removeChild(el.layer);
   el.layer = null;
 }
-function hasRemovals(items) { return items.some(function (it) { return it.status === 'revoke'; }); }
 function confirmEnabled() {
   var d = S.dlg;
-  return !!d && !d.refused && todoCount(d.items) > 0 && !locked() && (!hasRemovals(d.items) || d.typed === 'REMOVE');
-}
-function updateConfirm() {
-  var b = el.layer && el.layer.querySelector('[data-bm="confirm"]');
-  if (b) b.disabled = !confirmEnabled();
+  return !!d && !d.refused && todoCount(d.items) > 0 && !locked();
 }
 function renderDlg() {
   var d = S.dlg;
   if (!d) return;
   if (!el.layer) { el.layer = h('div', { cls: 'layer', attrs: bm('layer') }); root.appendChild(el.layer); }
   setInert(true);
+  renderBar();
   clear(el.layer);
   var head = h('div', { cls: 'dlghead', attrs: bm('dialog-title') }), body = h('div', { cls: 'dlgbody' }), foot = h('div', { cls: 'dlgfoot' });
-  if (d.stage === 'close') {
+  if (d.stage === 'se') {
+    renderSEBody(d, head, body, foot);
+  } else if (d.stage === 'close') {
     head.textContent = 'Close Permission Manager?';
     body.appendChild(h('div', { cls: 'sum', attrs: bm('close-confirm'), text: plural(counts().total, 'change') + ' not applied will be lost.' }));
     foot.appendChild(btn('Keep working', 'cancel', 'dlg-cancel'));
@@ -895,15 +1013,11 @@ function renderDlg() {
   } else if (d.stage === 'review') {
     head.textContent = 'Review the changes';
     var n = todoCount(d.items);
-    body.appendChild(h('div', { cls: 'sum', attrs: bm('summary'), text: n ? plural(n, 'change') + ' will be made. Nothing has been changed yet.' : 'There is nothing to do.' }));
-    body.appendChild(listBox(d.items.map(function (it) { return [it.status, itemLabel(it), it.note]; })));
-    if (hasRemovals(d.items)) {
-      var inp = h('input', { attrs: bm('remove-input', { type: 'text', autocomplete: 'off', 'aria-label': 'Type REMOVE to confirm the removals' }) });
-      inp.value = d.typed || '';
-      inp.addEventListener('input', function () { d.typed = inp.value; updateConfirm(); });
-      body.appendChild(h('div', { cls: 'warnbox', attrs: bm('remove-warning') }, [
-        h('div', { text: 'This list removes permissions from roles. Type REMOVE to enable Confirm.' }), h('div', {}, [inp])]));
-    }
+    var rem = d.items.filter(function (it) { return it.status === 'revoke'; }).length;
+    body.appendChild(h('div', { cls: 'sum', attrs: bm('summary'), text: n ? plural(n, 'change') + ' will be made' + (rem ? ', including ' + plural(rem, 'removal') : '') + '. Nothing has been changed yet.' : 'There is nothing to do.' }));
+    // removals first (still red), then the rest in the order of the plan
+    var shown = d.items.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return ((a.it.status === 'revoke' ? 0 : 1) - (b.it.status === 'revoke' ? 0 : 1)) || (a.i - b.i); });
+    body.appendChild(listBox(shown.map(function (x) { return [x.it.status, itemLabel(x.it), x.it.note]; })));
     if (d.message) body.appendChild(h('div', { cls: 'dmsg bad', text: d.message, attrs: bm('dialog-message') }));
     foot.appendChild(btn('Cancel', 'cancel', 'dlg-cancel'));
     foot.appendChild(btn('Confirm', 'confirm', 'dlg-confirm', 'primary', !confirmEnabled()));
@@ -916,7 +1030,7 @@ function renderDlg() {
     var sm = d.summary;
     body.appendChild(h('div', { cls: 'sum big' + (sm.failed ? ' bad' : ''), attrs: bm('summary'), text: summaryText(sm) }));
     body.appendChild(listBox(d.results.map(function (r) { return [CAT_STATUS[r.cat], r.label, r.message, CAT_ICON[r.cat]]; })));
-    body.appendChild(h('div', { cls: 'dmsg', text: 'Users see changes at their next sign-in.', attrs: bm('signin-note') }));
+    body.appendChild(h('div', { cls: 'dmsg', text: "Changes usually apply straight away; if a user doesn't see one, they can sign out and back in.", attrs: bm('signin-note') }));
     if (d.message) body.appendChild(h('div', { cls: 'dmsg' + (d.messageBad ? ' bad' : ''), text: d.message, attrs: bm('dialog-message') }));
     if (d.fallbackText) { var ta = h('textarea', { attrs: bm('result-text', { rows: '8', readonly: 'readonly' }) }); ta.value = d.fallbackText; body.appendChild(ta); }
     foot.appendChild(btn('Copy result', 'copy-result', 'copy-result'));
@@ -924,7 +1038,7 @@ function renderDlg() {
   }
   var dlgEl = h('div', { cls: 'dlg', attrs: bm('dialog', { tabindex: '-1' }) }, [head, body, foot]);
   el.layer.appendChild(dlgEl);
-  var focusTo = d.stage === 'apply' ? dlgEl : (el.layer.querySelector('[data-bm="remove-input"]') || el.layer.querySelector('button:not(:disabled)'));
+  var focusTo = d.stage === 'apply' ? dlgEl : el.layer.querySelector('button:not(:disabled)');
   if (focusTo) { try { focusTo.focus(); } catch (e) { /* not focusable */ } }
 }
 ACTIONS['dlg-cancel'] = function () { closeDlg(); };
@@ -952,6 +1066,114 @@ async function copyResult() {
   if (ta) { ta.focus(); ta.select(); }
 }
 
+// ---------- Apply SE permissions ----------
+// What it would take to make a role hold exactly the set: permissions missing from the environment are created (the catalogue description wins)
+// and granted, existing ones the role lacks are granted, and what the role holds outside the set is removed, except View and ManageExtensions.
+// Names match exact-case first, then case-insensitively. Nothing is written here.
+function sePlan(role, set) {
+  set = set || SE_SET;
+  var out = { create: [], grant: [], remove: [] }, inSet = dict();
+  set.forEach(function (se) {
+    var p = permFind(se.n, null);
+    if (!p) {
+      var cat = PERM_CAT.filter(function (c) { return lower(c.n) === lower(se.n); })[0];
+      out.create.push({ name: se.n, description: cat ? cat.d : se.d, custom: !cat });
+      out.grant.push({ name: se.n, permId: null });
+    } else {
+      inSet[String(p.id)] = true;
+      if (!role.has[String(p.id)]) out.grant.push({ name: p.name, permId: p.id });
+    }
+  });
+  S.perms.forEach(function (p) {
+    if (role.has[String(p.id)] && !inSet[String(p.id)] && !isProtected(p.name)) out.remove.push({ name: p.name, permId: p.id });
+  });
+  return out;
+}
+function seDefaultRole() {
+  var rs = S.I.roles;
+  return rs.filter(function (r) { return r.ln === 'administrator' && !r.unknown; })[0] || rs.filter(function (r) { return !r.unknown; })[0] || null;
+}
+function openSE() {
+  if (locked() || S.dlg || !S.perms) return;
+  var r = seDefaultRole();
+  S.dlg = { stage: 'se', roleId: r ? r.id : '', items: [] };
+  renderDlg();
+}
+function renderSEBody(d, head, body, foot) {
+  head.textContent = 'Apply SE permissions';
+  body.appendChild(h('div', { text: 'Sets the chosen role to exactly the SE set of ' + SE_SET.length + ' permissions: missing ones are created, the others granted, and permissions outside the set removed (View and ManageExtensions are never removed). Nothing is saved until you press Confirm in the review.' }));
+  var sel = h('select', { attrs: bm('se-role', { 'aria-label': 'Role' }) });
+  S.I.roles.forEach(function (r) {
+    var o = opt(r.id, r.unknown ? r.name + ' (permissions unknown)' : r.name);
+    if (r.unknown) o.disabled = true;
+    sel.appendChild(o);
+  });
+  sel.value = d.roleId || '';
+  body.appendChild(h('div', { cls: 'serow' }, [h('span', { text: 'Role: ' }), sel]));
+  var box = h('div', { attrs: bm('se-preview') });
+  body.appendChild(box);
+  var stageBtn = btn('Stage and review', 'se-stage', 'se-stage', 'primary', true);
+  function group(kind, label, names) {
+    var list = h('div', { cls: 'selist', attrs: bm('se-list-' + kind) });
+    names.forEach(function (n) { list.appendChild(h('div', { text: n })); });
+    return h('details', { attrs: bm('se-' + kind) }, [h('summary', { text: label + ' (' + names.length + ')' }), names.length ? list : null]);
+  }
+  function show() {
+    clear(box);
+    var role = S.I.roleById[d.roleId];
+    stageBtn.disabled = !role || role.unknown;
+    if (!role) { box.appendChild(h('div', { text: 'No role with readable permissions.', attrs: bm('se-counts') })); return; }
+    var plan = sePlan(role);
+    box.appendChild(h('div', { text: 'This replaces any pending changes for ' + role.name + '.', attrs: bm('se-note') }));
+    box.appendChild(h('div', { cls: 'sum', attrs: bm('se-counts'), text: plan.create.length + ' to create, ' + plan.grant.length + ' to grant, ' + plan.remove.length + ' to remove' }));
+    box.appendChild(group('create', 'Create', plan.create.map(function (c) { return c.name; })));
+    box.appendChild(group('grant', 'Grant', plan.grant.map(function (g) { return g.name; })));
+    box.appendChild(group('remove', 'Remove', plan.remove.map(function (g) { return g.name; })));
+  }
+  sel.addEventListener('change', function () { d.roleId = sel.value; show(); });
+  show();
+  foot.appendChild(btn('Cancel', 'cancel', 'dlg-cancel'));
+  foot.appendChild(stageBtn);
+}
+// Staging reads again first (the preview may be stale), replaces this role's pending grants and removals (other roles' changes and unrelated
+// creates stay), then opens the review. The role "already has" the set when there is nothing to do; its pending changes are cleared either way.
+async function stageSE() {
+  var d = S.dlg;
+  if (!d || d.stage !== 'se' || locked()) return;
+  var r0 = S.I.roleById[d.roleId];
+  if (!r0 || r0.unknown) return;
+  var roleId = d.roleId;
+  closeDlg();
+  var ok = await load();
+  if (!ok) return;   // the read error is on screen and nothing is staged
+  var role = S.I.roleById[roleId];
+  if (!role || role.unknown) { note('That role is not readable any more: nothing was staged.', true); return; }
+  var plan = sePlan(role), cleared = 0;
+  Object.keys(S.grant).forEach(function (k) { if (S.grant[k].roleId === role.id) { delete S.grant[k]; cleared++; } });
+  Object.keys(S.revoke).forEach(function (k) { if (S.revoke[k].roleId === role.id) { delete S.revoke[k]; cleared++; } });
+  if (!plan.create.length && !plan.grant.length && !plan.remove.length) {
+    S.anchor = null;
+    renderGrid();
+    note(role.name + ' already has the SE permissions' + (cleared ? '; its pending changes were cleared' : ''));
+    return;
+  }
+  plan.create.forEach(function (c) {
+    var ln = lower(c.name);
+    if (S.create[ln]) { S.create[ln].name = c.name; S.create[ln].description = c.description; S.create[ln].custom = c.custom; }   // the SE casing and description win
+    else S.create[ln] = { name: c.name, description: c.description, custom: c.custom };
+  });
+  var rows = permRows();
+  function rowFor(g) {
+    return g.permId == null ? rows.filter(function (r) { return r.id == null && r.ln === lower(g.name); })[0] : rows.filter(function (r) { return String(r.id) === String(g.permId); })[0];
+  }
+  plan.grant.forEach(function (g) { var r = rowFor(g); if (r) setCell(r, role, true); });
+  plan.remove.forEach(function (g) { var r = rowFor(g); if (r) setCell(r, role, false); });
+  note('');
+  S.anchor = null;
+  renderGrid();
+  openReview();
+}
+
 // ---------- review: a fresh read and the preview ----------
 async function openReview() {
   if (locked() || S.dlg || !S.perms || !counts().total) return;
@@ -967,7 +1189,7 @@ async function openReview() {
   catch (e) { setWorking(false); note('Could not read Control Center: ' + errText(e), true); return; }
   S.previewCounts = {};
   fresh.roles.forEach(function (r) { if (readable(r)) S.previewCounts[String(r.id)] = r.permissions.length; });
-  S.dlg = { stage: 'review', envId: S.envId, items: buildPlan(pendingList(), fresh.perms, fresh.roles), typed: '', message: '', refused: false, lines: [] };
+  S.dlg = { stage: 'review', envId: S.envId, items: buildPlan(pendingList(), fresh.perms, fresh.roles), message: '', refused: false, lines: [] };
   note('');
   setWorking(false);
   renderDlg();
@@ -1020,7 +1242,7 @@ async function confirmApply() {
       var role = findRole(roles, it);
       if (!role) { add(it, 'failed', 'unknown role'); return; }
       if (!readable(role)) { add(it, 'failed', "could not read this role's permissions"); return; }
-      var perm = findByName(perms, it.permission);
+      var perm = findPerm(perms, it);
       if (!perm) { add(it, 'failed', (created[lower(it.permission)] && created[lower(it.permission)].message) || 'the permission does not exist'); return; }
       if (it.status === 'revoke' && isProtected(perm.name)) { add(it, 'skipped', 'protected, skipped'); return; }
       var k = String(role.id);
@@ -1105,7 +1327,7 @@ async function confirmApply() {
         else add(it, 'done', 'created');
         return;
       }
-      var role2 = findRole(roles2, it), perm2 = findByName(perms2, it.permission);
+      var role2 = findRole(roles2, it), perm2 = findPerm(perms2, it);
       if (!role2 || !perm2 || !readable(role2)) { add(it, 'failed', 'not found when checking'); return; }
       var has = hasPerm(role2, perm2.id), rg = byRole[String(role2.id)];
       if (rg && rg.mismatch) { add(it, 'failed', rg.mismatch); return; }
@@ -1175,8 +1397,9 @@ function closeOverlay(force) {
 document.addEventListener('keydown', onKey, true);
 window.addEventListener('beforeunload', onUnload);
 document.body.appendChild(host);
+renderFull();
 renderAll();
 // test hook: inert unless a test page defines it
-if (typeof window.__ipmExpose === 'function') window.__ipmExpose({ S: S, host: host, version: VERSION, confirmApply: confirmApply, setTimeoutMs: function (ms) { API_TIMEOUT = ms; } });
+if (typeof window.__ipmExpose === 'function') window.__ipmExpose({ S: S, host: host, version: VERSION, SE_SET: SE_SET, sePlan: sePlan, confirmApply: confirmApply, setTimeoutMs: function (ms) { API_TIMEOUT = ms; } });
 load();
 })();

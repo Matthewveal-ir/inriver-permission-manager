@@ -60,8 +60,6 @@
     await t.waitFor(function () { return q('[data-bm="dialog"]'); });
   }
   async function confirm(t) {
-    var ri = q('[data-bm="remove-input"]');
-    if (ri) await t.type(ri, 'REMOVE');
     await t.click(q('[data-bm="confirm"]'));
     await t.waitFor(function () { return q('[data-bm="dlg-close"]'); }, 8000);
   }
@@ -169,7 +167,7 @@
     var h = host(), reload = q('[data-bm="reload"]');
     t.expect(h.shadowRoot && h.shadowRoot.mode === 'open', 'open shadow root');
     t.expect(getComputedStyle(h).position === 'fixed' && getComputedStyle(h).zIndex === '2147483647', 'fixed, max z-index: ' + getComputedStyle(h).position + ' ' + getComputedStyle(h).zIndex);
-    t.expect(h.getBoundingClientRect().width === window.innerWidth && h.getBoundingClientRect().height === window.innerHeight, 'full screen');
+    t.expect(h.getBoundingClientRect().width === window.innerWidth && h.getBoundingClientRect().height === window.innerHeight, 'the host (the dimmed backdrop) covers the page');
     t.expect(reload.getClientRects().length > 0 && getComputedStyle(reload).display !== 'none', 'a button the page CSS tries to hide is visible');
     t.expect(getComputedStyle(reload).fontSize !== '3px' && getComputedStyle(q('.title')).fontFamily.indexOf('Comic') === -1, 'the page font does not leak in: ' + getComputedStyle(q('.title')).fontFamily);
     t.expect(getComputedStyle(q('.title')).color !== 'rgb(255, 0, 0)', 'the page colour does not leak in');
@@ -424,7 +422,9 @@
     var before = writes().length;
     await review(t);
     t.expect(seq().slice(-2).join('|') === 'GET /api/inriver/permission|GET /api/inriver/role', 'the review reads afresh');
-    t.expect(summary(t) === '3 changes will be made. Nothing has been changed yet.', 'summary: ' + summary(t));
+    t.expect(summary(t) === '3 changes will be made, including 1 removal. Nothing has been changed yet.', 'summary: ' + summary(t));
+    t.expect(dlgRows()[0].getAttribute('data-status') === 'revoke' && /Remove AddComments from Reader/.test(rowText(dlgRows()[0])), 'the removal is listed first, in red: ' + rowText(dlgRows()[0]));
+    t.expect(dlgStatus('Create permission SyndicateAdvance_User') === 'create' && dlgRows().map(function (r) { return r.getAttribute('data-status'); }).slice(1).indexOf('revoke') === -1, 'and no other removal below it');
     t.expect(dlgRows().length === 8, 'a row per item: ' + dlgRows().length);
     t.expect(dlgStatus('Create permission SyndicateAdvance_User') === 'create', 'create');
     t.expect(dlgStatus('Create permission Late_Perm') === 'exists', 'already exists');
@@ -438,28 +438,15 @@
     t.expect(calls().every(function (c) { return c.env === '42' && c.method === 'GET'; }), 'only reads, all with the header');
     t.expect(q('[data-bm="dialog"] .lrow.revoke') !== null, 'removals are marked (red)');
   });
-  test('R2', 'Removals need REMOVE typed before Confirm works; with no removal Confirm works at once', async function (t) {
+  test('R2', 'Removals are listed in red and Confirm works at once (no typing); nothing is written before Confirm', async function (t) {
     await open(t);
     expandAll();
-    tick('ContentStore', 2);
-    await review(t);
-    t.expect(q('[data-bm="remove-input"]') === null && !q('[data-bm="confirm"]').disabled, 'no removal: no box, Confirm enabled');
-    await t.click(q('[data-bm="cancel"]'));
     tick('AddComments', 3);
     await review(t);
-    var inp = q('[data-bm="remove-input"]'), c = q('[data-bm="confirm"]');
-    t.expect(inp && c.disabled, 'a removal: the box is there and Confirm is disabled');
-    await t.type(inp, 'remove');
-    t.expect(q('[data-bm="confirm"]').disabled, 'lower case is not enough');
-    await t.type(inp, 'REMOV');
-    t.expect(q('[data-bm="confirm"]').disabled, 'a part is not enough');
-    ck('[data-bm="confirm"]'); await t.idle();
-    t.expect(writes().length === 0, 'a disabled Confirm does nothing');
-    await t.type(inp, 'REMOVE');
-    t.expect(!q('[data-bm="confirm"]').disabled, 'REMOVE enables it');
-    await t.type(inp, 'REMOVE ');
-    t.expect(q('[data-bm="confirm"]').disabled, 'and a change to the text disables it again');
-    await t.type(inp, 'REMOVE');
+    t.expect(q('[data-bm="remove-input"]') === null && q('[data-bm="remove-warning"]') === null, 'no text box');
+    t.expect(dlgStatus('Remove AddComments from Reader') === 'revoke' && q('[data-bm="dialog"] .lrow.revoke') !== null, 'the removal is listed, in red');
+    t.expect(!q('[data-bm="confirm"]').disabled, 'Confirm is enabled straight away');
+    t.expect(writes().length === 0, 'zero writes before Confirm');
     await t.click(q('[data-bm="confirm"]'));
     await t.waitFor(function () { return q('[data-bm="dlg-close"]'); }, 8000);
     t.expect(serverPerms('Reader') === 'View,EditTableView', 'done: ' + serverPerms('Reader'));
@@ -472,7 +459,7 @@
     injectRevoke('manageextensions', { id: '1', name: 'Administrator', permId: 2 });
     await review(t);
     t.expect(dlgStatus('Remove View from Reader') === 'protected' && dlgStatus('Remove manageextensions from Administrator') === 'protected', 'both marked protected');
-    t.expect(!q('[data-bm="confirm"]').disabled && q('[data-bm="remove-input"]') === null, 'protected items are not removals: no REMOVE needed');
+    t.expect(!q('[data-bm="confirm"]').disabled, 'Confirm is enabled');
     await confirm(t);
     t.expect(puts().length === 1 && puts()[0].body.id === 2, 'only Editor is saved: ' + puts().map(function (p) { return p.body.id; }));
     t.expect(serverPerms('Reader') === 'View,EditTableView,AddComments' && /View/.test(serverPerms('Administrator')) && /ManageExtensions/.test(serverPerms('Administrator')), 'the server still has them');
@@ -569,7 +556,7 @@
     noDelete(t);
     t.expect(summary(t) === '4 done, 0 already in place, 0 skipped, 0 failed', 'summary: ' + summary(t));
     t.expect(dlgRows().length === 4 && dlgRows().every(function (r) { return r.getAttribute('data-status') === 'ok' && /✓/.test(r.textContent); }), 'four rows, all ticked');
-    etext(t, '[data-bm="signin-note"]', 'Users see changes at their next sign-in');
+    etext(t, '[data-bm="signin-note"]', "Changes usually apply straight away; if a user doesn't see one, they can sign out and back in.");
     t.expect(bar() === 'No changes', 'done items left the pending list: ' + bar());
     t.expect(row('SyndicateAdvance_User').querySelector('[data-bm="status"]').textContent === 'Exists' && cell('SyndicateAdvance_User', 2).checked && !cell('SyndicateAdvance_User', 2).parentNode.classList.contains('add'), 'the grid re-rendered from the verify read');
     t.expect(cell('AddComments', 3).checked === false && !cell('AddComments', 3).parentNode.classList.contains('rev'), 'the removal is now the state');
@@ -818,8 +805,7 @@
     await open(t);
     expandAll(); tick('ContentStore', 2); tick('AddComments', 3);
     await review(t);
-    var b = q('[data-bm="confirm"]'), rm = q('[data-bm="remove-input"]');
-    await t.type(rm, 'REMOVE');
+    var b = q('[data-bm="confirm"]');
     b.click(); b.click(); window.__ipm.confirmApply(); window.__ipm.confirmApply();   // the DOM cannot be clicked twice (the button is gone), so the function is called directly too
     await t.waitFor(function () { return q('[data-bm="dlg-close"]'); }, 8000);
     t.expect(puts().length === 2 && puts().map(function (c) { return c.body.id; }).sort().join() === '2,3', 'one PUT per role: ' + puts().map(function (c) { return c.body.id; }));
@@ -987,6 +973,298 @@
     t.expect(Object.keys(window.__ipm.S.timedOut).length === 0, 'cleared by time');
     await review(t);
     t.expect(q('[data-bm="dialog"]') !== null, 'Review is allowed again');
+  });
+
+  // ---------- the window and Full screen ----------
+  function near(a, b, tol) { return Math.abs(a - b) <= (tol || 2); }
+  function winRect() { return q('[data-bm="window"]').getBoundingClientRect(); }
+  function storedFull() { try { return localStorage.getItem('inriver-permission-manager.fullscreen'); } catch (e) { return 'blocked'; } }
+  test('S5', 'The overlay opens as a centred window at 80% of the page with the dimmed page around it; Full screen fills the page and back; the grid stays inside the window', async function (t) {
+    await open(t);
+    var iw = window.innerWidth, ih = window.innerHeight, r = winRect(), bd = q('[data-bm="backdrop"]');
+    t.expect(near(r.width, iw * 0.8) && near(r.height, ih * 0.8), 'window is 80%: ' + r.width + ' x ' + r.height + ' of ' + iw + ' x ' + ih);
+    t.expect(near(r.left, (iw - r.width) / 2) && near(r.top, (ih - r.height) / 2), 'centred');
+    t.expect(bd.getBoundingClientRect().width === iw && bd.getBoundingClientRect().height === ih && getComputedStyle(bd).backgroundColor === 'rgba(15, 23, 42, 0.55)', 'the dimmed backdrop covers the page');
+    var b = q('[data-bm="fullscreen"]');
+    t.expect(b.getAttribute('title') === 'Full screen' && b.getAttribute('aria-label') === 'Full screen' && b.getAttribute('aria-pressed') === 'false' && b.querySelector('svg'), 'the button: ' + b.getAttribute('title'));
+    var wrap = q('.permwrap'), wr = wrap.getBoundingClientRect();
+    t.expect(wr.left >= r.left && wr.right <= r.right + 1 && wr.top >= r.top && wr.bottom <= r.bottom + 1, 'the grid is inside the window');
+    ck(b);
+    r = winRect();
+    t.expect(near(r.width, iw) && near(r.height, ih) && near(r.left, 0) && near(r.top, 0), 'full screen fills the page: ' + r.width + ' x ' + r.height);
+    t.expect(q('[data-bm="window"]').classList.contains('full') && q('[data-bm="fullscreen"]').getAttribute('title') === 'Exit full screen' && q('[data-bm="fullscreen"]').getAttribute('aria-label') === 'Exit full screen' && q('[data-bm="fullscreen"]').getAttribute('aria-pressed') === 'true', 'the button now says Exit full screen');
+    t.expect(document.fullscreenElement === null, 'not the browser Fullscreen API');
+    t.expect(storedFull() === '1', 'remembered: ' + storedFull());
+    ck('[data-bm="fullscreen"]');
+    r = winRect();
+    t.expect(near(r.width, iw * 0.8) && near(r.height, ih * 0.8) && q('[data-bm="fullscreen"]').getAttribute('title') === 'Full screen' && storedFull() === '0', 'back to the window');
+    t.expect(writes().length === 0 && bar() === 'No changes', 'the toggle changes nothing else');
+  });
+  test('S6', 'The Full screen choice is remembered: the next open starts full; a stored choice is used at start; without storage it still works', async function (t) {
+    await open(t);
+    ck('[data-bm="fullscreen"]');
+    await t.key(document, 'Escape');
+    t.expect(host() === null, 'closed');
+    await loadApp();
+    await t.waitFor(function () { return q('[data-bm="grid"]'); });
+    t.expect(q('[data-bm="window"]').classList.contains('full') && near(winRect().width, window.innerWidth), 'the next open is full screen');
+    ck('[data-bm="fullscreen"]');
+    t.expect(!q('[data-bm="window"]').classList.contains('full'), 'and it can be turned off again');
+  });
+  test('S6b', 'A stored Full screen choice is used when the overlay opens', { query: 'fullstored' }, async function (t) {
+    await open(t);
+    t.expect(q('[data-bm="window"]').classList.contains('full') && q('[data-bm="fullscreen"]').getAttribute('title') === 'Exit full screen', 'starts full');
+  });
+  test('S6c', 'With localStorage blocked the overlay still opens as a window and the toggle still works', { query: 'nostorage' }, async function (t) {
+    await open(t);
+    t.expect(near(winRect().width, window.innerWidth * 0.8), 'starts as a window');
+    ck('[data-bm="fullscreen"]');
+    t.expect(q('[data-bm="window"]').classList.contains('full') && near(winRect().width, window.innerWidth), 'the toggle works for this session');
+    ck('[data-bm="fullscreen"]');
+    t.expect(!q('[data-bm="window"]').classList.contains('full'), 'and back');
+  });
+  test('S7', 'Clicking the dimmed backdrop does not close the overlay (window or full screen), and nothing is lost', async function (t) {
+    await open(t);
+    expandAll(); tick('ContentStore', 2);
+    q('[data-bm="backdrop"]').click();
+    t.expect(host() !== null && bar() === '1 change: 0 creates, 1 grant, 0 removals', 'still open, change kept');
+    ck('[data-bm="fullscreen"]');
+    q('[data-bm="backdrop"]').click();
+    t.expect(host() !== null && q('[data-bm="dialog"]') === null, 'still open in full screen');
+    await review(t);
+    q('[data-bm="backdrop"]').click();
+    t.expect(q('[data-bm="dialog"]') !== null, 'a dialog is not closed by a backdrop click either');
+  });
+  test('S8', 'In full screen the grid still scrolls inside the window and the header row and name column stay sticky', async function (t) {
+    await open(t);
+    expandAll();
+    ck('[data-bm="fullscreen"]');
+    var cs = function (n) { return getComputedStyle(n); };
+    var th = q('table.grid th[data-r]'), thName = q('table.grid th.pc-name'), tdName = row('View').querySelector('td.pc-name');
+    t.expect(cs(th).position === 'sticky' && cs(thName).position === 'sticky' && cs(tdName).position === 'sticky', 'sticky in full screen');
+    t.expect(Number(cs(thName).zIndex) > Number(cs(th).zIndex) && Number(cs(th).zIndex) > Number(cs(tdName).zIndex), 'z-index order');
+    var wrap = q('.permwrap'), wr = wrap.getBoundingClientRect(), r = winRect();
+    t.expect(wr.bottom <= r.bottom + 1 && wr.right <= r.right + 1, 'the grid is inside the window');
+    t.expect(wrap.scrollHeight > wrap.clientHeight, 'it scrolls inside the window');
+    wrap.scrollTop = 600; await t.wait(60);
+    t.expect(Math.abs(th.getBoundingClientRect().top - wrap.getBoundingClientRect().top) < 3, 'the header stays at the top while scrolled');
+  });
+
+  // ---------- Apply SE permissions ----------
+  function seNames(kind) { return qa('[data-bm="se-list-' + kind + '"] div').map(function (d) { return d.textContent; }); }
+  function seCounts() { return txt('[data-bm="se-counts"]'); }
+  async function openSE(t) { await t.click(q('[data-bm="se"]')); await t.waitFor(function () { return q('[data-bm="se-role"]'); }); }
+  function lowerSorted(a) { return a.map(function (x) { return x.toLowerCase(); }).sort().join(); }
+  function idsOfNames(names) {
+    var perms = window.__ccState().permissions, out = [];
+    names.forEach(function (n) {
+      var p = perms.filter(function (x) { return x.name === n; })[0] || perms.filter(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })[0];
+      if (p && out.indexOf(p.id) === -1) out.push(p.id);
+    });
+    return out;
+  }
+
+  test('SE1', 'Apply SE permissions on Administrator: the exact creates, grants and removals are staged (this role\'s old pending replaced, other roles and unrelated creates kept), the review lists them, and Confirm saves one PUT whose list is the SE set, creates first', async function (t) {
+    await open(t);
+    t.expect(window.__ipm.SE_SET.length === 66 && !window.__ipm.SE_SET.some(function (x) { return x.n === 'inRiverMediaSuite'; }), 'the set has 66 permissions, without inRiverMediaSuite');
+    expandAll();
+    tick('AddComments', 1);      // Administrator's own pending removal: replaced by the staging
+    tick('ContentStore', 3);     // Reader's pending grant: kept
+    addCustom('Keep_Me');        // an unrelated pending create: kept
+    await openSE(t);
+    t.expect(q('[data-bm="se-role"]').value === '1', 'Administrator is pre-selected');
+    t.expect(txt('[data-bm="se-note"]') === 'This replaces any pending changes for Administrator.', 'the replace note: ' + txt('[data-bm="se-note"]'));
+    t.expect(seCounts() === '59 to create, 60 to grant, 1 to remove', 'preview: ' + seCounts());
+    t.expect(seNames('create').length === 59 && seNames('create').indexOf('UpdateCVL') !== -1 && seNames('create').indexOf('InspireUser') === -1 && seNames('create').indexOf('inRiverMediaSuite') === -1, 'the create list');
+    t.expect(seNames('grant').length === 60 && seNames('grant').indexOf('inspireuser') !== -1 && seNames('grant').indexOf('BrandStore_Admin') !== -1, 'the grant list (inspireuser matched case-insensitively)');
+    t.expect(seNames('remove').join() === 'ContentStore', 'the remove list: ' + seNames('remove'));
+    t.expect(q('[data-bm="se-create"]').tagName === 'DETAILS' && q('[data-bm="se-create"] summary').textContent === 'Create (59)', 'expandable groups');
+    t.expect(writes().length === 0, 'the preview writes nothing');
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    var S = window.__ipm.S;
+    t.expect(!S.revoke['addcomments\u00011'] && S.revoke['contentstore\u00011'], 'Administrator: its old pending is replaced, ContentStore is staged for removal');
+    t.expect(S.grant['contentstore\u00013'] !== undefined, 'Reader\'s pending grant is kept');
+    t.expect(S.create['keep_me'] !== undefined && Object.keys(S.create).length === 60, 'the unrelated create is kept, 59 more: ' + Object.keys(S.create).length);
+    t.expect(S.create['addentity'].description === 'User can add new Entities (for example, Product, Item, Resource).' && S.create['addentity'].custom === false, 'a catalogue name takes the catalogue description');
+    t.expect(S.create['updatecvl'].description === 'User can edit and add CVL' && S.create['updatecvl'].custom === true, 'a name outside the catalogue takes the SE description');
+    t.expect(summary(t) === '122 changes will be made, including 1 removal. Nothing has been changed yet.', 'the review opened by itself: ' + summary(t));
+    t.expect(dlgRows()[0].getAttribute('data-status') === 'revoke', 'the removal is first');
+    t.expect(dlgRows().length === 122 && qa('[data-bm="dialog"] [data-status="create"]').length === 60 && qa('[data-bm="dialog"] [data-status="grant"]').length === 61 && qa('[data-bm="dialog"] [data-status="revoke"]').length === 1, 'review rows: ' + dlgRows().length);
+    t.expect(writes().length === 0, 'nothing written before Confirm');
+    await t.click(q('[data-bm="cancel"]'));
+    t.expect(cell('ContentStore', 1).parentNode.classList.contains('rev') && cell('InspireUser', 1).checked && cell('InspireUser', 1).parentNode.classList.contains('add'), 'the grid shows red and green as usual');
+    await review(t); await confirm(t);
+    var w = writes(), lastPost = -1, firstPut = -1;
+    w.forEach(function (c, i) { if (c.method === 'POST') lastPost = i; if (c.method === 'PUT' && firstPut === -1) firstPut = i; });
+    t.expect(w.filter(function (c) { return c.method === 'POST'; }).length === 60 && lastPost < firstPut, 'the creates go first: ' + w.length + ' writes');
+    t.expect(!w.some(function (c) { return c.method === 'POST' && c.body.name.toLowerCase() === 'inspireuser'; }), 'InspireUser is not created: it exists as "inspireuser"');
+    var pa = puts().filter(function (c) { return c.body.id === 1; });
+    t.expect(puts().length === 2 && pa.length === 1, 'one PUT for Administrator (and one for Reader): ' + puts().length);
+    var got = pa[0].body.permissions, want = window.__ipm.SE_SET.map(function (x) { return x.n; });
+    t.expect(got.length === 66 && lowerSorted(got.map(function (x) { return x.name; })) === lowerSorted(want), 'the PUT list is exactly the SE set');
+    t.expect(idsOfNames(want).sort(function (a, b) { return a - b; }).join() === got.map(function (x) { return x.id; }).sort(function (a, b) { return a - b; }).join(), 'as ids too');
+    t.expect(summary(t) === '122 done, 0 already in place, 0 skipped, 0 failed', 'summary: ' + summary(t));
+    t.expect(lowerSorted(window.__ccState().roles.filter(function (r) { return r.name === 'Administrator'; })[0].permissions.map(function (x) { return x.name; })) === lowerSorted(want), 'the server holds exactly the set');
+    t.expect(/View/.test(serverPerms('Administrator')) && /ManageExtensions/.test(serverPerms('Administrator')), 'View and ManageExtensions are still there');
+    noDelete(t);
+  });
+  test('SE2', 'Picking another role changes the preview; staging it replaces nothing for other roles', async function (t) {
+    await open(t);
+    await openSE(t);
+    await t.type(q('[data-bm="se-role"]'), '3');
+    t.expect(seCounts() === '59 to create, 63 to grant, 0 to remove', 'Reader: ' + seCounts());
+    t.expect(txt('[data-bm="se-note"]') === 'This replaces any pending changes for Reader.', 'the note follows the role');
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    var S = window.__ipm.S;
+    t.expect(Object.keys(S.grant).filter(function (k) { return S.grant[k].roleId === '3'; }).length === 63 && Object.keys(S.grant).filter(function (k) { return S.grant[k].roleId === '1'; }).length === 0, 'only Reader\'s column');
+    t.expect(summary(t) === '122 changes will be made. Nothing has been changed yet.', 'review: ' + summary(t));
+  });
+  test('SE3', 'View and ManageExtensions are never staged for removal, in any case ("VIEW" included); other extras are, even inRiverMediaSuite', { query: 'upperview' }, async function (t) {
+    await open(t);
+    var plan = window.__ipm.sePlan({ id: '9', name: 'X', has: { '1': true, '2': true, '3': true } }, [{ n: 'EditTableView', d: 'x' }]);
+    t.expect(plan.remove.length === 0 && plan.grant.length === 0 && plan.create.length === 0, 'View and ManageExtensions outside the set are kept: ' + JSON.stringify(plan));
+    plan = window.__ipm.sePlan({ id: '9', name: 'X', has: { '1': true, '3': true, '4': true } }, [{ n: 'EditTableView', d: 'x' }]);
+    t.expect(plan.remove.map(function (r) { return r.name; }).join() === 'ContentStore', 'ContentStore is removed: ' + JSON.stringify(plan.remove));
+    window.__ccAddPerm('inRiverMediaSuite');
+    var id = window.__ccState().permissions.filter(function (x) { return x.name === 'inRiverMediaSuite'; })[0].id;
+    window.__ccSetRolePerms(3, [1, 3, 6, 12, id]);
+    await t.click(q('[data-bm="reload"]'));
+    await openSE(t);
+    await t.type(q('[data-bm="se-role"]'), '3');
+    t.expect(seNames('remove').join() === 'inRiverMediaSuite', 'Reader holds VIEW (protected, case-insensitively) and inRiverMediaSuite: only the latter is removed: ' + seNames('remove'));
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    t.expect(dlgStatus('Remove inRiverMediaSuite from Reader') === 'revoke' && !dlgRow('Remove VIEW'), 'the review removes inRiverMediaSuite and not VIEW');
+  });
+  test('SE4', 'A role that already has exactly the SE set: "<Role> already has the SE permissions", no review, nothing changed', async function (t) {
+    await open(t);
+    var names = window.__ipm.SE_SET.map(function (x) { return x.n; });
+    names.forEach(function (n) { if (idsOfNames([n]).length === 0) window.__ccAddPerm(n); });
+    window.__ccSetRolePerms(6, idsOfNames(names));
+    await t.click(q('[data-bm="reload"]'));
+    await openSE(t);
+    await t.type(q('[data-bm="se-role"]'), '6');
+    t.expect(seCounts() === '0 to create, 0 to grant, 0 to remove', 'preview: ' + seCounts());
+    await t.click(q('[data-bm="se-stage"]'));
+    t.expect(txt('[data-bm="message"]') === 'Analyst already has the SE permissions', 'note: ' + txt('[data-bm="message"]'));
+    t.expect(q('[data-bm="dialog"]') === null && bar() === 'No changes' && writes().length === 0, 'no review, nothing pending, nothing written');
+  });
+  test('SE5', 'The button is disabled while a dialog is open or an apply runs; Escape cancels the dialog; an unreadable role cannot be picked', { query: 'noperms&slowput' }, async function (t) {
+    await open(t);
+    t.expect(!q('[data-bm="se"]').disabled, 'enabled when idle');
+    await openSE(t);
+    t.expect(q('[data-bm="se"]').disabled, 'disabled while its own dialog is open');
+    var opts = qa('[data-bm="se-role"] option');
+    t.expect(opts.filter(function (o) { return o.disabled; }).map(function (o) { return o.value; }).join() === '2' && /permissions unknown/.test(opts.filter(function (o) { return o.value === '2'; })[0].textContent), 'Editor (unreadable) is disabled');
+    await t.key(document, 'Escape');
+    t.expect(q('[data-bm="dialog"]') === null && !q('[data-bm="se"]').disabled, 'Escape cancels and re-enables the button');
+    t.expect(bar() === 'No changes' && writes().length === 0, 'nothing staged');
+    expandAll(); tick('ContentStore', 3);
+    await review(t);
+    t.expect(q('[data-bm="se"]').disabled, 'disabled while the review is open');
+    q('[data-bm="confirm"]').click();
+    await t.waitFor(function () { return host().getAttribute('data-busy') === '1'; });
+    t.expect(q('[data-bm="se"]').disabled, 'disabled while applying');
+    q('[data-bm="se"]').click();
+    t.expect(q('[data-bm="se-role"]') === null, 'and a scripted click does nothing');
+    await t.waitFor(function () { return q('[data-bm="dlg-close"]'); }, 8000);
+  });
+
+  // ---------- fix round 3 ----------
+  function fitsWindow(t, label) {
+    var d = q('[data-bm="dialog"]').getBoundingClientRect(), w = winRect();
+    t.expect(d.top >= w.top - 1 && d.bottom <= w.bottom + 1 && d.left >= w.left - 1 && d.right <= w.right + 1, label + ': the dialog (' + Math.round(d.top) + '..' + Math.round(d.bottom) + ') fits the window (' + Math.round(w.top) + '..' + Math.round(w.bottom) + ')');
+  }
+  function visibleInDialog(t, sel, label) {
+    var b = q(sel), r = b && b.getBoundingClientRect(), d = q('[data-bm="dialog"]').getBoundingClientRect();
+    t.expect(b && b.getClientRects().length > 0 && r.bottom <= d.bottom + 1 && r.top >= d.top && r.bottom <= winRect().bottom + 1, label + ' is visible inside the dialog and the window');
+  }
+  test('D1', 'Dialogs fit the 80% window: the SE dialog with every group open scrolls inside, its footer stays visible', async function (t) {
+    await open(t);
+    await openSE(t);
+    qa('[data-bm="dialog"] details').forEach(function (x) { x.open = true; });
+    await t.wait(50);
+    fitsWindow(t, 'SE dialog');
+    var body = q('.dlgbody');
+    t.expect(body.scrollHeight > body.clientHeight, 'the body scrolls (' + body.scrollHeight + ' > ' + body.clientHeight + ')');
+    visibleInDialog(t, '[data-bm="se-stage"]', 'Stage and review');
+    visibleInDialog(t, '[data-bm="cancel"]', 'Cancel');
+    ck('[data-bm="fullscreen"]');   // header is inert: the toggle does nothing while a dialog is open
+    t.expect(!q('[data-bm="window"]').classList.contains('full'), 'the window stays as it is behind a dialog');
+  });
+  test('D2', 'Dialogs fit the window at the result stage too, with the copy fallback text box', async function (t) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: function () { return Promise.reject(new Error('denied')); } } });
+    await open(t);
+    await openSE(t);
+    await t.type(q('[data-bm="se-role"]'), '3');
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    fitsWindow(t, 'review of 122 items');
+    visibleInDialog(t, '[data-bm="confirm"]', 'Confirm');
+    await t.click(q('[data-bm="confirm"]'));
+    await t.waitFor(function () { return q('[data-bm="dlg-close"]'); }, 20000);
+    await t.click(q('[data-bm="copy-result"]'));
+    await t.waitFor(function () { return q('[data-bm="result-text"]'); });
+    fitsWindow(t, 'result with the text box');
+    visibleInDialog(t, '[data-bm="dlg-close"]', 'Close');
+    visibleInDialog(t, '[data-bm="copy-result"]', 'Copy result');
+  });
+  test('SE6', 'Stage and review reads again: a role that gained an extra and lost an SE permission since the grid was read still ends with exactly the set', async function (t) {
+    await open(t);
+    await openSE(t);                                          // the preview is from the old read
+    window.__ccSetRolePerms(1, [1, 2, 3, 4, 5, 6, 10]);        // behind the app's back: AddFile lost, Custom_One gained
+    var n = calls().length;
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    t.expect(seq().slice(n, n + 2).join('|') === 'GET /api/inriver/permission|GET /api/inriver/role', 'a fresh read comes first: ' + seq().slice(n, n + 2));
+    var S = window.__ipm.S;
+    t.expect(S.revoke['custom_one\u00011'] && S.revoke['contentstore\u00011'] && S.grant['addfile\u00011'], 'staged from the fresh state: Custom_One and ContentStore out, AddFile in');
+    await confirm(t);
+    var want = window.__ipm.SE_SET.map(function (x) { return x.n; });
+    t.expect(lowerSorted(window.__ccState().roles.filter(function (r) { return r.name === 'Administrator'; })[0].permissions.map(function (x) { return x.name; })) === lowerSorted(want), 'the role ends with exactly the set');
+  });
+  test('SE7', 'Nothing to do still clears that role\'s pending changes and says so', async function (t) {
+    await open(t);
+    var names = window.__ipm.SE_SET.map(function (x) { return x.n; });
+    names.forEach(function (n) { if (idsOfNames([n]).length === 0) window.__ccAddPerm(n); });
+    window.__ccSetRolePerms(6, idsOfNames(names));
+    await t.click(q('[data-bm="reload"]'));
+    expandAll(); tick('EditTableView', 6);                    // Analyst holds it: a pending removal
+    t.expect(bar() === '1 change: 0 creates, 0 grants, 1 removal', 'a pending removal: ' + bar());
+    await openSE(t);
+    await t.type(q('[data-bm="se-role"]'), '6');
+    await t.click(q('[data-bm="se-stage"]'));
+    t.expect(txt('[data-bm="message"]') === 'Analyst already has the SE permissions; its pending changes were cleared', 'note: ' + txt('[data-bm="message"]'));
+    t.expect(bar() === 'No changes' && q('[data-bm="dialog"]') === null && cell('EditTableView', 6).checked, 'cleared, no review, the grid shows the real state');
+  });
+  test('SE8', 'Permissions are followed by id: with Syndicate and a custom syndicate both held, only "syndicate" is removed, and it is still the same permission after a rename', { query: 'synddup' }, async function (t) {
+    await open(t);
+    await openSE(t);
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    t.expect(dlgStatus('Remove syndicate from Administrator') === 'revoke' && !dlgRow('Remove Syndicate from'), 'only the custom one is removed');
+    await t.click(q('[data-bm="cancel"]'));
+    window.__ccRenamePerm(14, 'Syndicate_Legacy');              // renamed behind the app's back
+    await review(t);
+    t.expect(dlgStatus('Remove syndicate from Administrator') === 'revoke', 'the removal still points at the same permission (by id): ' + dlgStatus('Remove syndicate from Administrator'));
+    await confirm(t);
+    var pa = puts().filter(function (c) { return c.body.id === 1; })[0];
+    var ids = pa.body.permissions.map(function (x) { return x.id; });
+    t.expect(ids.indexOf(13) !== -1 && ids.indexOf(14) === -1, 'the PUT keeps Syndicate (13) and drops the renamed permission (14)');
+    t.expect(summary(t) === '121 done, 0 already in place, 0 skipped, 0 failed' || /0 failed/.test(summary(t)), 'summary: ' + summary(t));
+  });
+  test('SE9', 'A pending create that differs from an SE name only in case takes the SE casing and description', async function (t) {
+    await open(t);
+    addCustom('updatecvl', 'mine');
+    t.expect(window.__ipm.S.create['updatecvl'].name === 'updatecvl', 'a custom create in lower case');
+    await openSE(t);
+    await t.click(q('[data-bm="se-stage"]'));
+    await t.waitFor(function () { return q('[data-bm="dialog"] [data-bm="summary"]'); });
+    var c = window.__ipm.S.create['updatecvl'];
+    t.expect(c.name === 'UpdateCVL' && c.description === 'User can edit and add CVL', 'SE casing and description: ' + JSON.stringify(c));
+    t.expect(dlgStatus('Create permission UpdateCVL') === 'create' && !dlgRow('Create permission updatecvl'), 'the review has it once, in the SE casing');
   });
 
   // ---------- L: the loader ----------

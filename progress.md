@@ -6,7 +6,7 @@ Built from `PLAN.md` plus the coordinator's pre-check messages. `git init -b mai
 
 **Done**
 - `permission-manager.js` (IIFE, `VERSION = '1.0.0'`, Shadow DOM overlay, constructable stylesheet with `<style>` fallback, inline SVG iR icon, grid, review dialog, apply + verify, backup, copy result).
-- `loader.js`, `index.html` (generated), `bookmark.html` (generated, EXPERIMENT), `README.md`, `CHANGELOG.md`, `LICENSE`, `assets/` (icon PNG, traced SVG, 32x32 PNG), `tools/` (generator and the two page templates).
+- `loader.js`, `index.html` (generated), `README.md`, `CHANGELOG.md`, `LICENSE`, `assets/` (icon PNG, traced SVG), `tools/` (generator and the two page templates).
 - Tests: `node run-tests.js` = 18 static checks + 54 cases (all pass). Vendored harness in `test/harness/` (build.py and run.py adjusted: page is `test/page.html`, the app and loader are copied next to the built page, the output folder `test/harness/site/` is gitignored).
 
 **Pre-check results used**
@@ -163,3 +163,7 @@ Not committed by me. `node run-tests.js`: 89 of 89 cases, all static checks pass
 - A pending create that differs from an SE name only in case takes the SE casing and description (SE9).
 - README: "exactly" covers the permissions Control Center lists. PLAN.md: a new section "Changes agreed after this plan was approved" (80% window and Full screen, sign-in wording, no REMOVE, Apply SE permissions, the safety additions).
 - New mutations: summary without removals, removals not first, dialogs not limited to the window, SE staging without a fresh read, the cleared-note missing, apply looks permissions up by name, a pending create keeps its own casing. One I tried and dropped: the review looking up by name instead of id, because a case-insensitive name match lands on the same-role permission and the review's outcome is identical (the apply, which is what writes, is covered).
+
+## 2026-11-27: Import-with-icon removed
+
+Import-with-icon tested in Chrome 2026-11-27: icon not shown for javascript: bookmarks; removed. Deleted `bookmark.html`, `tools/bookmark.template.html` and `assets/inriver-icon-32.png`; `tools/make-install-files.py` now only writes `index.html` (and refreshes the README loader line; Pillow is no longer needed); the bookmark.html static checks are gone from `run-tests.js`; README has a limitation line about the generic icon. `permission-manager.js` is unchanged. (Earlier entries above that mention `bookmark.html` are history.)

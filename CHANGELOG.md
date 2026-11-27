@@ -11,5 +11,5 @@ First version: one standalone bookmarklet that runs entirely on Control Center. 
 - Download backup (JSON).
 - Opens as a window at 80% of the page over the dimmed Control Center page, with a remembered Full screen toggle.
 - Overlay in a Shadow DOM, with a constructable stylesheet and a `<style>` fallback.
-- Loader bookmark served from jsDelivr (`@1`) and a GitHub Pages install page. (`bookmark.html`, a bookmarks file with the inriver icon, is in the repo but not linked: it is an experiment.)
+- Loader bookmark served from jsDelivr (`@1`) and a GitHub Pages install page.
 - After saving, each saved role's whole list is compared with what the server now holds; calls time out after 60 seconds; an answer that is not JSON or not a list is an error; the review is pinned to its environment and the page is inert behind a dialog; closing with unsaved changes asks first.

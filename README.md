@@ -42,6 +42,7 @@ Each one has a test case in `test/cases.js`.
 
 ## Limitations
 
+- Chrome and Edge show a generic icon for bookmarklets (`javascript:` bookmarks); the bookmark cannot carry the inriver icon.
 - It uses Control Center's internal, undocumented API. That API may change; the tool then fails loudly, item by item.
 - Changes usually apply straight away; if a user doesn't see one, they can sign out and back in.
 - Not covered: deleting permissions, creating or deleting roles, assigning users to roles, segment roles, restricted fields.
@@ -63,7 +64,7 @@ node tools/mutate.js
 
 Mutation checks: breaks `permission-manager.js` one safety rule at a time, runs the suite, and requires the named cases to fail. The file is restored afterwards, even on an error. It takes a few minutes.
 
-`tools/make-install-files.py` regenerates `index.html` and `bookmark.html` from `loader.js` (needs Pillow).
+`tools/make-install-files.py` regenerates `index.html` from `tools/index.template.html` and `loader.js`.
 
 ## Releasing
 

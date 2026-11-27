@@ -1,7 +1,7 @@
 // One command for everything that guards Permission Manager (from anywhere):
 //   node run-tests.js
 // 1. static checks on the source files (the script parses; no innerHTML from data; no delete requests; the loader is exactly the
-//    expected one everywhere it appears; the install page, README and bookmark.html carry the same loader)
+//    expected one everywhere it appears; the install page and README carry the same loader)
 // 2. every scripted case in test/cases.js, in headless Chrome or Edge (python test/harness/run.py .)
 // Exit code 0 only if all of it passes.
 'use strict';
@@ -58,14 +58,12 @@ const code = loaderSrc.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join(''
 check('loader.js is the expected loader', 'javascript:' + code === LOADER, code.slice(0, 120));
 const urls = loaderSrc.match(/https?:\/\/[^\s'")?]+/g) || [];
 check('loader.js has exactly one URL, the pinned jsDelivr one', urls.length === 1 && urls[0] === EXPECTED_URL, urls.join(', '));
-const index = read('index.html'), readme = read('README.md'), bookmark = read('bookmark.html');
+const index = read('index.html'), readme = read('README.md');
 const hrefs = Array.from(index.matchAll(/<a[^>]*\sid="bookmark"[^>]*\shref="([^"]*)"/g)).map((m) => unescapeHtml(m[1]));
 check('index.html drag link href is the loader', hrefs.length === 1 && hrefs[0] === LOADER, hrefs[0]);
-const bm = bookmark.match(/<A\s+HREF="([^"]*)"/);
-check('bookmark.html HREF is the loader exactly', !!bm && unescapeHtml(bm[1]) === LOADER, bm && bm[1].slice(0, 120));
 check('index.html copy button reads the drag link (one source of truth)', /getElementById\('bookmark'\)\.getAttribute\('href'\)/.test(index), 'the copy script does not read the link');
 check('README.md has the loader in its manual-install block', readme.indexOf(LOADER) !== -1, 'not found');
-check('only the expected jsDelivr URL appears in the install files', [index, readme, bookmark].every((s) => (s.match(/cdn\.jsdelivr\.net[^\s'"<]*/g) || []).every((u) => u.indexOf('cdn.jsdelivr.net/gh/Matthewveal-ir/inriver-permission-manager@1/permission-manager.js') === 0 || u === 'cdn.jsdelivr.net' || u === 'cdn.jsdelivr.net,' || u === 'cdn.jsdelivr.net.' || u === 'cdn.jsdelivr.net)')), 'another jsDelivr URL');
+check('only the expected jsDelivr URL appears in the install files', [index, readme].every((s) => (s.match(/cdn\.jsdelivr\.net[^\s'"<]*/g) || []).every((u) => u.indexOf('cdn.jsdelivr.net/gh/Matthewveal-ir/inriver-permission-manager@1/permission-manager.js') === 0 || u === 'cdn.jsdelivr.net' || u === 'cdn.jsdelivr.net,' || u === 'cdn.jsdelivr.net.' || u === 'cdn.jsdelivr.net)')), 'another jsDelivr URL');
 check('the icon is not loaded from Cloudinary at runtime', [app, index, loaderSrc].every((s) => !/cloudinary/i.test(s)), 'cloudinary in a shipped file');
 
 // the cases

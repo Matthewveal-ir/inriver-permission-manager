@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Permission Manager: test page</title>
+<!-- A stand-in for a Control Center page. test/mock-data.js provides window.inRiverGlobal and the /api/inriver/permission
+     and /api/inriver/role routes; the cases load ../permission-manager.js into it. Run: node run-tests.js
+     The rules below are hostile on purpose: the overlay lives in a shadow root, so none of them may reach it. -->
+<style>
+  body { font-family: "Comic Sans MS", cursive; color: #ff0000; font-size: 31px; }
+  button, input, select, table, td, th, div { display: none !important; background: #00ff00 !important; font-size: 3px !important; }
+  #portal { display: block !important; }
+</style>
+</head>
+<body>
+<div id="portal">Control Center (mock)</div>
+</body>
+</html>

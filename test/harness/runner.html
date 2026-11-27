@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- Scripted test runner. build.py copies this to harness/site/<name>/run.html.
+     It loads index.html in an iframe once to list the cases in test/cases.js, then once per case,
+     each a fresh page load. Open it in a browser, or run it headless with harness/run.py.
+     ?cases=1,4,7  runs only those case ids (the first case always runs too).
+     ?timeout=20000  per-case timeout in ms. -->
+<meta charset="utf-8">
+<title>Harness run</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 16px; color: #1a1a1a; }
+  table { border-collapse: collapse; margin-bottom: 16px; }
+  td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; vertical-align: top; font-size: 13px; }
+  .pass { color: #13795b; font-weight: 600; } .fail { color: #c62828; font-weight: 600; }
+  iframe { width: 1280px; height: 800px; border: 1px solid #ccc; }
+  #harness-results { display: none; }
+</style>
+<h1>Harness run</h1>
+<p id="status">Loading case list...</p>
+<table><thead><tr><th>#</th><th>Case</th><th>Result</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table>
+<pre id="harness-results"></pre>
+<script>
+(async function () {
+  var qs = new URLSearchParams(location.search);
+  var only = qs.get('cases') ? qs.get('cases').split(',').map(function (s) { return s.trim(); }).filter(Boolean) : null;
+  var timeout = +qs.get('timeout') || 20000;
+  var status = document.getElementById('status');
+
+  function load(src, want) {
+    return new Promise(function (resolve) {
+      var f = document.createElement('iframe'), done = false, timer;
+      function onMsg(e) {
+        if (e.source !== f.contentWindow || !e.data || e.data.__harness !== want) return;
+        finish(e.data);
+      }
+      function finish(d) {
+        if (done) return;
+        done = true;
+        window.removeEventListener('message', onMsg);
+        clearTimeout(timer);
+        f.remove();
+        resolve(d);
+      }
+      window.addEventListener('message', onMsg);
+      timer = setTimeout(function () { finish(null); }, timeout);
+      f.src = src;
+      document.body.appendChild(f);
+    });
+  }
+  function cell(row, text, cls) { var td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; row.appendChild(td); }
+  function report(out) {
+    document.getElementById('harness-results').textContent = JSON.stringify(out);
+    window.__results = out;
+    document.title = 'HARNESS DONE';
+  }
+
+  var list = await load('index.html?__list=1', 'list');
+  if (!list) { status.textContent = 'The page did not load, or core.js is missing.'; return report({ error: 'page did not load (no case list within ' + timeout + ' ms)' }); }
+  if (!list.cases.length) { status.textContent = 'No cases: write test/cases.js and rebuild.'; return report({ error: 'no cases defined in test/cases.js' }); }
+
+  var cases = list.cases;
+  if (only) {
+    var first = cases[0].id;
+    var unknown = only.filter(function (id) { return !cases.some(function (c) { return c.id === id; }); });
+    cases = cases.filter(function (c) { return c.id === first || only.indexOf(c.id) !== -1; });
+    if (unknown.length) status.textContent = 'Unknown case ids: ' + unknown.join(', ');
+  }
+
+  var results = [];
+  for (var i = 0; i < cases.length; i++) {
+    var c = cases[i];
+    status.textContent = 'Running ' + (i + 1) + ' of ' + cases.length + ': ' + c.name;
+    var q = (c.query || '').replace(/^\?/, '');
+    var d = await load('index.html?' + (q ? q + '&' : '') + '__case=' + encodeURIComponent(c.id), 'result');
+    var r = d ? d.result : { id: c.id, name: c.name, pass: false, failures: ['timed out after ' + timeout + ' ms (the case never finished)'], errors: [], unmocked: [], calls: [] };
+    r.query = c.query || '';
+    results.push(r);
+    var row = document.createElement('tr');
+    cell(row, r.id); cell(row, r.name); cell(row, r.pass ? 'PASS' : 'FAIL', r.pass ? 'pass' : 'fail'); cell(row, r.failures.join('\n'));
+    document.getElementById('rows').appendChild(row);
+  }
+  var passed = results.filter(function (r) { return r.pass; }).length;
+  status.textContent = passed + ' of ' + results.length + ' passed' + (only ? ' (scoped: ' + only.join(',') + ')' : '');
+  report({ total: results.length, passed: passed, scoped: only, results: results });
+})();
+</script>
